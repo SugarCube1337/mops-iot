@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1320" height="700" viewBox="0 0 1320 700" role="img" aria-labelledby="title desc">
+  <title id="title">Архитектура лабораторного IoT-сервиса</title>
+  <desc id="desc">Контроллер сохраняет данные симулятора в MongoDB и публикует их через RabbitMQ. Обработчик правил записывает результаты в MongoDB. Compass показывает документы. Метрики и журналы собираются отдельно.</desc>
+  <defs>
+    <style>
+      text{font-family:Arial,sans-serif;fill:#112d44;text-anchor:middle}
+      .head{font-size:29px;font-weight:bold}
+      .sub{font-size:23px;fill:#34536a}
+      .h{font-size:23px;font-weight:bold;fill:#126858;text-anchor:start}
+      .box{stroke:#224967;stroke-width:2.5;fill:#f4f8fc}
+      .db{stroke:#157768;stroke-width:2.5;fill:#ebf9f4}
+      .flow,.tele{fill:none;stroke:#234563;stroke-width:3.5;stroke-linejoin:round;marker-end:url(#tip)}
+      .tele{stroke:#157768;marker-end:url(#green)}
+    </style>
+    <marker id="tip" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1L8 5L0 9Z" fill="#234563"/></marker>
+    <marker id="green" markerWidth="10" markerHeight="10" refX="8" refY="5" orient="auto"><path d="M0 1L8 5L0 9Z" fill="#157768"/></marker>
+  </defs>
+  <rect width="1320" height="700" fill="#fff"/>
+  <text x="18" y="32" class="h">Приём и обработка пакетов</text>
+  <g class="box">
+    <rect x="18" y="57" width="245" height="114" rx="13"/>
+    <rect x="360" y="57" width="267" height="114" rx="13"/>
+    <rect x="726" y="57" width="221" height="114" rx="13"/>
+    <rect x="1045" y="57" width="257" height="114" rx="13"/>
+    <rect x="18" y="249" width="245" height="102" rx="13"/>
+  </g>
+  <rect class="db" x="462" y="249" width="745" height="102" rx="13"/>
+  <g class="head">
+    <text x="140" y="104">Симулятор</text>
+    <text x="493" y="104">Контроллер</text>
+    <text x="837" y="104">RabbitMQ</text>
+    <text x="1173" y="104">Rule Engine</text>
+    <text x="140" y="291">Compass</text>
+    <text x="835" y="291">MongoDB</text>
+  </g>
+  <g class="sub">
+    <text x="140" y="142">N устройств, F Гц</text>
+    <text x="493" y="142">Проверка и запись</text>
+    <text x="837" y="142">iot.telemetry</text>
+    <text x="1173" y="142">Два правила</text>
+    <text x="140" y="325">Клиент на ПК</text>
+    <text x="835" y="325">Пакеты в messages, оповещения в alerts</text>
+    <text x="311" y="102">HTTP</text>
+    <text x="676" y="102">AMQP</text>
+    <text x="996" y="102">AMQP</text>
+    <text x="362" y="285">Просмотр</text>
+    <text x="617" y="217">Пакет и статус</text>
+    <text x="1022" y="217">История и результат</text>
+  </g>
+  <path class="flow" d="M263 115H357"/>
+  <path class="flow" d="M627 115H723"/>
+  <path class="flow" d="M947 115H1042"/>
+  <path class="flow" d="M263 302H459"/>
+  <path class="flow" d="M493 171V246"/>
+  <path class="flow" d="M1173 171V246"/>
+  <path d="M18 380H1302" stroke="#bad0dc" stroke-width="2"/>
+  <text class="h" x="18" y="420">Метрики приложений</text>
+  <g class="db">
+    <rect x="18" y="444" width="237" height="67" rx="11"/>
+    <rect x="315" y="444" width="230" height="67" rx="11"/>
+    <rect x="605" y="444" width="171" height="67" rx="11"/>
+    <rect x="836" y="444" width="218" height="67" rx="11"/>
+    <rect x="1114" y="444" width="188" height="67" rx="11"/>
+    <rect x="18" y="605" width="322" height="73" rx="11"/>
+    <rect x="409" y="605" width="233" height="73" rx="11"/>
+    <rect x="711" y="605" width="300" height="73" rx="11"/>
+    <rect x="1080" y="605" width="222" height="73" rx="11"/>
+  </g>
+  <g class="head" style="font-size:26px">
+    <text x="136" y="487">/metrics</text>
+    <text x="430" y="487">Prometheus</text>
+    <text x="691" y="487">Сборщик</text>
+    <text x="945" y="487">PostgreSQL</text>
+    <text x="1208" y="487">Grafana</text>
+    <text x="179" y="650">JSON сервисов и БД</text>
+    <text x="525" y="650">Logstash</text>
+    <text x="861" y="650">Elasticsearch</text>
+    <text x="1191" y="650">Kibana</text>
+  </g>
+  <text class="h" x="18" y="580">Журналы событий</text>
+  <path class="tele" d="M255 477H312"/>
+  <path class="tele" d="M545 477H602"/>
+  <path class="tele" d="M776 477H833"/>
+  <path class="tele" d="M1054 477H1111"/>
+  <path class="tele" d="M430 511V554H1208V514"/>
+  <text class="sub" x="820" y="544">Текущие показатели</text>
+  <path class="tele" d="M340 641H406"/>
+  <path class="tele" d="M642 641H708"/>
+  <path class="tele" d="M1011 641H1077"/>
+</svg>

@@ -1,0 +1,16 @@
+global:
+  scrape_interval: 5s
+  scrape_timeout: 4s
+scrape_configs:
+  - job_name: controller
+    static_configs:
+      - targets: ["controller:8000"]
+  - job_name: engine
+    static_configs:
+      - targets: ["engine:8001"]
+  - job_name: simulator
+    dns_sd_configs:
+      - names: ["simulator"]
+        type: A
+        port: 8002
+        refresh_interval: 15s

@@ -1,0 +1,199 @@
+name: mops-iot
+
+x-app: &app
+  image: mops-iot:lab
+  pull_policy: never
+  environment: &env
+    LOG_DIR: /var/log/iot
+  volumes:
+    - app-logs:/var/log/iot
+
+x-probe: &probe
+  interval: 5s
+  timeout: 5s
+  retries: 25
+  start_period: 10s
+
+services:
+  mongo:
+    image: mongo:7.0
+    command: ["mongod", "--bind_ip_all", "--logpath", "/data/configdb/mongod.log", "--logappend", "--wiredTigerCacheSizeGB", "0.5", "--setParameter", "processUmask=027"]
+    ports: ["127.0.0.1:27017:27017"]
+    volumes:
+      - mongo-data:/data/db
+      - mongo-logs:/data/configdb
+    healthcheck:
+      <<: *probe
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok || quit(1)"]
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: iot
+      RABBITMQ_DEFAULT_PASS: iot-lab
+    ports: ["127.0.0.1:15672:15672"]
+    volumes: [rabbit-data:/var/lib/rabbitmq]
+    healthcheck:
+      <<: *probe
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+
+  controller:
+    <<: *app
+    build: .
+    command: python -m iot.controller
+    restart: on-failure
+    ports: ["127.0.0.1:8000:8000"]
+    depends_on:
+      mongo: {condition: service_healthy}
+    healthcheck:
+      <<: *probe
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/health')"]
+
+  engine:
+    <<: *app
+    command: python -m iot.engine
+    restart: on-failure
+    ports: ["127.0.0.1:8001:8001"]
+    depends_on:
+      controller: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+    healthcheck:
+      <<: *probe
+      test: ["CMD", "python", "-c", "import urllib.request as u; assert b'iot_consumer_connected 1.0' in u.urlopen('http://localhost:8001/metrics').read()"]
+
+  simulator:
+    <<: *app
+    profiles: [simulation, full]
+    command: python -m iot.simulator
+    environment:
+      <<: *env
+      DEVICE_COUNT: ${DEVICE_COUNT:-100}
+      MESSAGES_PER_SECOND: ${MESSAGES_PER_SECOND:-1}
+      PACKETS_PER_DEVICE: ${PACKETS_PER_DEVICE:-0}
+      SIM_MODE: ${SIM_MODE:-demo}
+    depends_on:
+      controller: {condition: service_healthy}
+
+  demo:
+    image: mops-iot:lab
+    pull_policy: never
+    profiles: [test]
+    command: python -m tests.demo
+    depends_on:
+      engine: {condition: service_healthy}
+
+  postgres:
+    image: postgres:16-alpine
+    profiles: [metrics, full]
+    environment:
+      POSTGRES_USER: iot
+      POSTGRES_PASSWORD: iot-lab
+      POSTGRES_DB: metrics
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./ops/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      <<: *probe
+      test: ["CMD", "pg_isready", "-U", "iot", "-d", "metrics"]
+
+  collector:
+    <<: *app
+    profiles: [metrics, full]
+    command: python -m iot.collector
+    environment:
+      <<: *env
+      PG_DSN: postgresql://iot:iot-lab@postgres:5432/metrics
+    depends_on:
+      prometheus: {condition: service_started}
+      postgres: {condition: service_healthy}
+      engine: {condition: service_healthy}
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [metrics, full]
+    ports: ["127.0.0.1:9090:9090"]
+    volumes:
+      - ./ops/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom-data:/prometheus
+
+  grafana:
+    image: grafana/grafana:12.1.1
+    profiles: [metrics, full]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: iot-lab
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/dashboards/iot.json
+    ports: ["127.0.0.1:3000:3000"]
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./ops/provisioning:/etc/grafana/provisioning:ro
+      - ./ops/dashboards:/etc/dashboards:ro
+    depends_on:
+      prometheus: {condition: service_started}
+      postgres: {condition: service_healthy}
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.17.3
+    profiles: [logs, full]
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.ml.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes: [elastic-data:/usr/share/elasticsearch/data]
+    healthcheck:
+      <<: *probe
+      test: ["CMD", "curl", "-fsS", "http://localhost:9200/_cluster/health?wait_for_status=yellow&timeout=3s"]
+
+  logstash:
+    image: docker.elastic.co/logstash/logstash:8.17.3
+    profiles: [logs, full]
+    # Read the MongoDB log through its group, with no access to the data volume.
+    group_add: ["999"]
+    environment:
+      LS_JAVA_OPTS: -Xms256m -Xmx256m
+      XPACK_MONITORING_ENABLED: "false"
+      PIPELINE_WORKERS: "1"
+      PIPELINE_ECS_COMPATIBILITY: disabled
+    volumes:
+      - app-logs:/logs/apps:ro
+      - mongo-logs:/logs/mongo:ro
+      - logstash-data:/usr/share/logstash/data
+      - ./ops/logstash.conf:/usr/share/logstash/pipeline/logstash.conf:ro
+    depends_on:
+      elasticsearch: {condition: service_healthy}
+      controller: {condition: service_healthy}
+
+  kibana:
+    image: docker.elastic.co/kibana/kibana:8.17.3
+    profiles: [logs, full]
+    ports: ["127.0.0.1:5601:5601"]
+    environment:
+      ELASTICSEARCH_HOSTS: '["http://elasticsearch:9200"]'
+      TELEMETRY_ENABLED: "false"
+      NODE_OPTIONS: --max-old-space-size=768
+    volumes: [kibana-data:/usr/share/kibana/data]
+    depends_on:
+      elasticsearch: {condition: service_healthy}
+
+  kibana-setup:
+    image: mops-iot:lab
+    pull_policy: never
+    profiles: [logs, full]
+    command: python -m iot.kibana
+    depends_on:
+      kibana: {condition: service_started}
+      logstash: {condition: service_started}
+
+volumes:
+  mongo-data:
+  mongo-logs:
+  app-logs:
+  rabbit-data:
+  prom-data:
+  postgres-data:
+  grafana-data:
+  elastic-data:
+  logstash-data:
+  kibana-data:

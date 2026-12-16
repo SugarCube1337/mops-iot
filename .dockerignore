@@ -1,0 +1,8 @@
+**
+!requirements.txt
+!iot/
+!iot/**
+!tests/
+!tests/**
+**/__pycache__/
+**/*.pyc
